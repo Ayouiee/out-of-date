@@ -24,6 +24,21 @@
   const U = (n) => `calc(var(--u) * ${n})`;
   const isMobile = () => window.matchMedia('(max-width: 820px)').matches;
 
+  // 사이트를 연 뒤 한가할 때 수집 프로젝트 사진을 미리 받아 둠 (탭을 열 때 빨리 보이도록)
+  function preloadCollection() {
+    const list = [];
+    ((S.collection && S.collection.participants) || []).forEach((p) => (p.months || []).forEach((m) => m.src && list.push(m.src)));
+    let i = 0;
+    const next = () => {
+      if (i >= list.length) return;
+      const im = new Image(); im.decoding = 'async';
+      im.onload = im.onerror = () => setTimeout(next, 60);
+      im.src = list[i++];
+    };
+    for (let k = 0; k < 3; k++) next();
+  }
+  window.addEventListener('load', () => setTimeout(preloadCollection, 1500));
+
   // 모바일 메뉴 버튼
   document.addEventListener('click', (e) => {
     if (e.target.closest('.menu-btn')) document.body.classList.toggle('menu-open');
@@ -33,11 +48,14 @@
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   // 이미지 (파일이 없으면 회색 자리표시 박스)
-  function pic(src, { cls = '', ratio = 4 / 3, label = '이미지', alt = '' } = {}) {
+  function pic(src, { cls = '', ratio = 4 / 3, label = '이미지', alt = '', eager = false } = {}) {
     const ph = () => h('div', { class: `ph ${cls}`, style: `aspect-ratio:${ratio}` },
       h('span', {}, label), src ? h('small', {}, src) : null);
     if (!src) return ph();
-    const im = h('img', { class: cls, src, alt, draggable: 'false' });
+    const im = h('img', { class: `${cls} loading`, src, alt, draggable: 'false', decoding: 'async', loading: eager ? 'eager' : 'lazy',
+      style: `aspect-ratio:${ratio}` });
+    const done = () => { im.classList.remove('loading'); im.style.aspectRatio = ''; };
+    if (im.complete && im.naturalWidth) done(); else im.addEventListener('load', done, { once: true });
     im.addEventListener('error', () => im.replaceWith(ph()), { once: true });
     return im;
   }
@@ -109,7 +127,7 @@
         h('div', { class: 'gap' }),
         S.artists.map((a) => h('div', {}, `${a.nameKo} ${a.nameEn}`))),
       h('a', { class: 'home-logo', href: '#home' }, logoEl()),
-      h('div', { class: 'home-main' }, pic(S.home.mainImage, { ratio: 696 / 490, label: '메인 이미지' })),
+      h('div', { class: 'home-main' }, pic(S.home.mainImage, { ratio: 696 / 490, label: '메인 이미지', eager: true })),
       namesBlock());
   }
 
@@ -137,6 +155,8 @@
           pic(it.src, { ratio: it.ratio || 4 / 3, label: a ? a.nameKo : '작가 이미지' }),
           h('span', { class: 'strip-cap' }, a ? `${a.nameKo} ${a.nameEn}` : ''));
       }));
+    // 휴대폰에서는 세로로 쭉 내려보는 목록 (가로 드래그·휠 기능은 끔)
+    if (isMobile()) return h('section', { class: 'page artists' }, strip, namesBlock());
     const onWheel = (e) => {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { strip.scrollLeft += e.deltaY; e.preventDefault(); }
     };
@@ -330,7 +350,7 @@
       const ny = 0.1 + ((cy + 0.5 + (Math.random() - 0.5) * 0.6) / rowsN) * 0.78;
       const el = h('a', { class: 'float-img' + (appear ? ' appear' : ''), href: `#collection/${entry.id}`,
         style: `width:${U(entry.w || 300 + Math.random() * 180)};z-index:${1 + Math.floor(Math.random() * 10)}` },
-      tintPic(entry.src, { ratio: entry.ratio || 4 / 3, label: `${entry.name} · ${entry.month}월` }),
+      tintPic(entry.src, { ratio: entry.ratio || 4 / 3, label: `${entry.name} · ${entry.month}월`, eager: true }),
       h('span', { class: 'float-cap' }, `${entry.name} · ${entry.month}월의 상한 것`));
       field.append(el);
       const f = floatOf(el, nx, ny);
@@ -493,5 +513,8 @@
   }
 
   window.addEventListener('hashchange', render);
+  // 화면 폭이 휴대폰 ↔ 데스크톱 기준(820px)을 넘나들면 레이아웃을 다시 그림
+  const mq = window.matchMedia('(max-width: 820px)');
+  (mq.addEventListener ? mq.addEventListener.bind(mq, 'change') : mq.addListener.bind(mq))(() => render());
   render();
 })();

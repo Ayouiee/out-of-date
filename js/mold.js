@@ -194,7 +194,7 @@ window.Mold = (() => {
       const t = Math.random();
       active.push({
         i: nextIndex(), x: x / W, y: y / H,
-        size: minSize + (maxSize - minSize) * t * t,
+        size: (minSize + (maxSize - minSize) * t * t) * (W < 820 ? 0.55 : 1), // 휴대폰에선 작게
         rot: Math.random() * Math.PI * 2, flip: Math.random() < 0.5,
         a: 0.85 + Math.random() * 0.15,
         t0: performance.now(), dur: 380 + Math.random() * 360,
@@ -236,6 +236,17 @@ window.Mold = (() => {
     }
 
     window.addEventListener('pointermove', move, { passive: true });
+    // 휴대폰: 손가락으로 문지르면(스크롤 중에도) 곰팡이가 퍼지고, 톡 치면 하나가 핌
+    window.addEventListener('touchstart', (e) => {
+      if (!enabled || !e.touches[0]) return;
+      const t = e.touches[0];
+      last = { x: t.clientX, y: t.clientY };
+      if (!(e.target.closest && e.target.closest('a, button, input'))) stamp(t.clientX, t.clientY);
+    }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+      const t = e.touches[0];
+      if (t) move({ clientX: t.clientX, clientY: t.clientY });
+    }, { passive: true });
     window.addEventListener('resize', resize);
     resize();
 

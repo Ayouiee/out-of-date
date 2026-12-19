@@ -378,21 +378,26 @@ body:not(.is-home) .logo:not(:has(.logo-dark)) .logo-light { opacity: 1; }
   }
   nav a { color: var(--khaki); }
   nav a.on { color: var(--slate); }
-  body.menu-open nav { opacity: 1; pointer-events: auto; }
+  /* 닫힌 메뉴가 화면 전체를 덮어 터치를 막지 않도록 (#hdr > * 규칙보다 우선) */
+  #hdr nav { pointer-events: none; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
+  body.menu-open #hdr nav { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .35s; }
   body.menu-open .site-title { position: relative; z-index: 2; }
   body.menu-open { overflow: hidden; }
   body.menu-open.is-home { --ink: var(--slate); }
 
   /* 1. 메인 */
-  .home { height: 100svh; touch-action: none; }
-  .home-info { left: 18px; top: auto; bottom: 26px; font-size: 11px; line-height: 1.45; }
-  .home-logo { top: 74px; width: 58vw; }
-  .home-main { top: calc(84px + 34vw); width: 88vw; height: calc(88vw * 490 / 696); }
-  .names { top: calc(108px + 34vw + 88vw * 490 / 696); font-size: 7.6vw; line-height: .82; }
-  .names .dates { font-size: 9.4vw; }
-  .artists .names { top: auto; bottom: 28px; font-size: 5.6vw; }
-  .artists .names .dates { font-size: 7vw; }
-  .strip-item { height: min(56svh, calc(100svh - 230px)) !important; }
+  /* 메인: 위에서부터 로고 → 메인 이미지 → 작가·날짜 → 주소 순서로 쌓기 (겹침 없음) */
+  .home {
+    height: auto; min-height: 100svh; overflow: visible;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 72px 18px 44px; touch-action: pan-y;
+  }
+  .home-logo, .home-main, .home .names, .home-info { position: static; transform: none; }
+  .home-logo { order: 1; width: 60vw; }
+  .home-main { order: 2; width: 100%; height: auto; aspect-ratio: 696 / 490; margin-top: 16px; }
+  .home .names { order: 3; margin-top: 26px; font-size: 8.6vw; line-height: .82; }
+  .home .names .dates { font-size: 10.4vw; }
+  .home-info { order: 4; align-self: flex-start; margin-top: 40px; font-size: 12px; line-height: 1.5; }
 
   /* 공통 단 → 세로로 쌓기 */
   .cols { display: block; padding: 82px 18px 96px; }
@@ -409,11 +414,18 @@ body:not(.is-home) .logo:not(:has(.logo-dark)) .logo-light { opacity: 1; }
   .preface .hand { font-size: 13.5px; margin-top: 8px; }
   .preface .col-r:empty, .preface .col-r:has(.stack:empty) { display: none; }
 
-  /* 2. 작가진: 가로 스크롤 유지, 이미지 크게 */
-  .artists { height: 100svh; }
-  .strip { top: 86px; gap: 12px; padding: 0 18px 60px; touch-action: auto; }
-  .strip-item { margin-top: 0 !important; }
-  .strip-cap { opacity: 1; font-size: 12px; }
+  /* 2. 작가진: 휴대폰에서는 세로로 내려보는 목록 */
+  .artists { height: auto; min-height: 100svh; overflow: visible; padding: 74px 18px 48px; }
+  .strip {
+    position: static; flex-direction: column; align-items: stretch; gap: 30px;
+    padding: 0; overflow: visible; touch-action: auto;
+    -webkit-mask-image: none !important; mask-image: none !important;
+  }
+  .strip-item { width: 100%; height: auto !important; margin-top: 0 !important; }
+  .strip-item > img, .strip-item > .ph { width: 100%; height: auto; }
+  .strip-cap { position: static; display: block; margin-top: 8px; opacity: 1; font-size: 13px; white-space: normal; }
+  .artists .names { position: static; transform: none; margin-top: 44px; font-size: 7vw; }
+  .artists .names .dates { font-size: 8.6vw; }
 
   /* 작가 소개 */
   .artist-detail .col-r { padding-top: 0; }
@@ -421,6 +433,10 @@ body:not(.is-home) .logo:not(:has(.logo-dark)) .logo-light { opacity: 1; }
   .cv-label { font-size: 15px; }
   .cv-rows { grid-template-columns: 44px 1fr; column-gap: 10px; font-size: 13px; }
   .col-r figure figcaption { font-size: 12px; margin-top: 8px; }
+
+  /* 탭했을 때 살짝 반응 */
+  a { -webkit-tap-highlight-color: transparent; }
+  .strip-item:active > img, .float-img:active, .marker:active img, .thumb:active { opacity: .75; }
 
   /* 4. 도면 */
   .works { height: auto; min-height: 100svh; display: flex; flex-direction: column; align-items: center; padding: 70px 0 40px; }
@@ -464,3 +480,8 @@ body:not(.is-home) .logo:not(:has(.logo-dark)) .logo-light { opacity: 1; }
   .credit-label { font-size: 15px; gap: 8px; }
   .credit-line { padding-left: 14px; }
 }
+
+/* 이미지가 불러와지는 동안 옅은 자리 → 다 받아지면 부드럽게 나타남 */
+img.loading { opacity: 0; background: rgba(228, 228, 228, .6); }
+img { transition: opacity .5s ease; }
+.float-img img.loading, .thumb img.loading { opacity: 0; }
